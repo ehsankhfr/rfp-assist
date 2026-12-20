@@ -1,0 +1,8 @@
+*
+!requirements.txt
+!app
+!app/*.py
+!app/*.sql
+!knowledge
+!knowledge/*.md
+**/__pycache__

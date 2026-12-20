@@ -1,0 +1,84 @@
+# RFP Assist
+
+A single-user, offline writing and review workspace for UK technology tenders. Paste the buyer’s question and your draft, attach the schedules and your approved evidence, and inspect Gemma’s proposed edits alongside references. The independent reviewer is optional and **off by default**.
+
+## Get started on a Mac
+
+Use an Apple Silicon Mac, a recent [Ollama](https://github.com/ollama/ollama/releases) CLI with Gemma 4 and EmbeddingGemma 2 support, local Docker Desktop with Compose v2, Python 3.10+ and Make. The launcher uses only the Python standard library. Allow room for model files, context, Docker and macOS. Start with the synthetic example to assess memory use and speed.
+
+### 1. Prepare while connected
+
+Use a trusted location outside iCloud, Dropbox and other synchronised folders. Keep private files outside this repository. Start Docker Desktop. If you already started these downloads, let them finish.
+
+```sh
+ollama pull gemma4:26b
+ollama pull embeddinggemma-2:740m
+ollama list
+```
+
+Quit the regular Ollama menu-bar app after the downloads. The launcher uses its own instance of the same Ollama CLI and local model store. Leave Docker Desktop running.
+
+```sh
+git clone https://github.com/ehsankhfr/rfp-assist.git
+cd rfp-assist
+make prepare
+```
+
+This fetches the pinned PostgreSQL image, builds the Python worker with hash-checked dependencies and records the two local model identities in `~/.rfp-assist/models.lock`. No project data or prompts are involved. Treat the first lock as trust on first use. Check the identities against your approved distribution. Re-run `make pin` only for a verified change. For an air gap, stage the code, models and images on a separate trusted computer and follow [the transfer procedure](SECURITY.md).
+
+### 2. Disconnect before opening projects
+
+Turn off Wi-Fi, unplug Ethernet and tethering, disconnect VPNs, and disable nearby sharing. Use a private, extension-free browser window with sync, online writing aids and translation disabled. Keep Docker Desktop running. On the Mac run
+
+```sh
+make check
+make start
+```
+
+`make check` uses synthetic text to test embeddings and structured generation. It loads both models sequentially. `make start` refuses to start with detected external connectivity or changed model identities. Initial indexing may take a few minutes. Open the **complete session link printed in Terminal**. The port and token change on each start. Keep this link private.
+
+In another terminal in the same directory run `make audit` while the workspace is open. It checks container interfaces and database TCP settings. Read [Security boundaries](SECURITY.md) before using confidential data. A software check cannot guarantee an air gap.
+
+### 3. Respond to a tender
+
+1. Choose **Try an example**, or **New RFP** and enter the buyer, dates, lot, constraints and scoring guidance in the brief.
+2. In **Documents**, add tender files and official clarifications as **Tender document**. Only add approved case studies, certifications or references as **Approved company evidence**. Both types are private to this project. Read back the extracted text.
+3. Use **Find questions** on a tender file or **Find in brief**. Check the wording against the original, select several questions, or edit one before adding it. You can also add a question manually. Include the published scoring bands, weighting, word cap and pass/fail criteria.
+4. Write or paste your answer. Use **Save draft** or ⌘S. Reviewing or navigating within the app saves pending edits. Closing the tab with unsaved changes can lose text.
+5. **Review response** checks your draft. An empty answer enables **Suggest a draft**. Check **Independent reviewer** for a second, blind buyer-side assessment using the same Gemma model, original draft and retrieved material. The second call gets no first-pass critique or suggested answer. It can repeat model errors. No additional model or online service is needed.
+6. Inspect **Sources**, challenge unverified quotes and compare proposed wording. Keep your answer or accept the replacement. Use **History** to restore an older answer. Changes to the draft invalidate its review. Changing project evidence or the brief invalidates all its reviews.
+7. **Export Word** downloads the current questions and answers without private evidence or AI comments. Save to a protected folder. Check limits in the actual submission template, review declarations, remove placeholders and get human approval. The app never submits a tender.
+
+Close the private window, then press Ctrl+C in Terminal. If interrupted during startup, run `make stop` and verify the private processes have stopped before reconnecting. The database volume persists across normal stops.
+
+## Design
+
+```text
+Private browser  ── 127.0.0.1 + session token ──  Python launcher on Mac
+                                                        │
+                          ┌─────────────────────────────┴─────────────────────┐
+                  127.0.0.1:11537                                Docker stdin/stdout
+                  Native Ollama                                   Python worker
+                  gemma4:26b                                      network_mode: none
+                  embeddinggemma-2:740m                                 │
+                                                         Unix socket in named volume
+                                                                        │
+                                                               PostgreSQL + pgvector
+                                                               network_mode: none
+```
+
+Ollama stays on the Mac so you can use native acceleration and the models already downloaded. The UI is bundled HTML, CSS and JavaScript. There is no CDN, JavaScript package installation or runtime model pull. The worker communicates through JSON messages over the Docker CLI. Only the launcher translates model requests to fixed local Ollama endpoints.
+
+The worker indexes 1,400-character passages with 150-character overlap, in batches of eight. It combines cosine distance and PostgreSQL English full-text ranking using reciprocal rank fusion. A review retrieves up to five tender passages, two evidence passages and three notes from each public collection. The question, rubric, draft and brief always go directly to the model. Retrieval is project-filtered before ranking. Quotes are checked for literal presence in the cited passage. A match alone does not prove that the conclusion follows.
+
+## Knowledge and updates
+
+The bundled snapshot contains 21 [UK procurement](knowledge/uk-procurement.md) and 22 [engineering](knowledge/engineering.md) notes. These are original summaries and practical bid-writing advice with source links and check dates. The source links are displayed as text and never fetched during review. The library is selective. Check the buyer's instructions, clarifications, current law and applicable policies for each procurement. See [offline updates](UPDATES.md) to prepare and import signed replacements without enabling network access.
+
+## Limits and tests
+
+- One trusted local operator. Each project has a private evidence collection. There is no shared cross-buyer evidence search.
+- Accepts searchable PDF, DOCX, XLSX, UTF-8 TXT and Markdown. Limit 12 MiB and 300,000 extracted characters per upload. Scans require separate local OCR. Word headers, text boxes, tracked changes, visual layout, images and spreadsheet calculations may be missing. Use cached spreadsheet values and check visible sheets. Paste important exclusions or tables explicitly.
+- The launcher requests a 24,576-token context and caps generation at 4,096 tokens. Review long answers in sections. Extracted questions and estimated scores are aids to human review. Word counting uses whitespace.
+- `make test` runs standard-library launcher tests. `make integration` uses the prepared images, an isolated temporary Compose project, real pgvector and deterministic model responses. It removes its own temporary volumes afterwards. `make check` is the separate real-model smoke test.
+- If setup fails, check `docker compose version`, `ollama --version`, the model names, available memory and the user running Docker. If the network guard blocks startup, inspect `/sbin/ifconfig -a` for active interfaces and virtual adapters. Use a disconnected machine if necessary. Never share logs containing the session URL or bid material.
