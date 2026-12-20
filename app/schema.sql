@@ -42,3 +42,12 @@ CREATE TABLE IF NOT EXISTS reviews(
  question int PRIMARY KEY REFERENCES questions ON DELETE CASCADE,
  result jsonb NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS chat_turns(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ question int NOT NULL REFERENCES questions ON DELETE CASCADE,
+ version int NOT NULL, examples boolean NOT NULL,
+ message text NOT NULL, reply text NOT NULL, suggestion text NOT NULL,
+ refs jsonb NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chat_question ON chat_turns(question,id);

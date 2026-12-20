@@ -101,6 +101,16 @@ make start
 
 Open the new complete session link printed in Terminal. Your saved projects should be available; the old session link will not work.
 
+## Chat while writing
+
+After updating an existing checkout, rebuild the worker with `docker compose build worker` before disconnecting. The chat table is created automatically on startup.
+
+Open **Response → Chat** next to Draft review. Ask Gemma about the current question, for example “Which criteria have I missed?” or “Rewrite my response in 200 words and flag missing evidence.” Enter sends a message and Shift+Enter adds a line. Sending saves pending draft edits. Use **Compare wording** to inspect a proposed replacement and accept it or keep the current draft.
+
+Each message uses the current brief, question, rubric, draft, relevant passages and optional previous response examples. Expand the references to inspect the passages Gemma cited. Check whether they support its conclusions. Chat runs separately from the optional independent review and stays out of Word exports.
+
+The local database keeps up to 20 exchanges per question. Up to six recent exchanges are included in the next prompt when space permits. Turning off examples excludes earlier example-assisted exchanges from follow-up context. **Clear chat** deletes the saved conversation for this question. Editing a question clears its chat. Changing documents or the brief clears all chats for that project. Rebuilding the knowledge index clears saved chats across projects.
+
 ## Use previous responses as examples
 
 Choose **Documents → Add document → Previous RFP response**. Upload a DOC, DOCX, searchable PDF, UTF-8 TXT, XLSX or Markdown file, or paste the text. Add one document per example. Only import material you have permission to reuse and remove customer identifiers, sensitive terms and pricing first.

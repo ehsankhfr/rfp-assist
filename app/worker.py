@@ -11,7 +11,7 @@ from psycopg.types.json import Jsonb
 
 from .documents import Problem, export, extract
 from .retrieval import bootstrap, index, split
-from .review import discover, review
+from .review import chat, discover, review
 
 
 def send(value):
@@ -184,6 +184,7 @@ def execute(db, data, call=infer):
             int(data["id"]),
             int(data["version"]),
         )
+        db.execute("DELETE FROM chat_turns WHERE question=%s", (int(data["id"]),))
         db.execute("DELETE FROM reviews WHERE question=%s", (int(data["id"]),))
         return True
     else:
@@ -202,6 +203,24 @@ def execute(db, data, call=infer):
         if q["version"] != int(data["version"]):
             raise Problem(
                 "Another tab updated this answer. Copy your text before reloading."
+            )
+        if op == "conversation":
+            return db.execute(
+                """SELECT version,message,reply,suggestion,refs FROM chat_turns
+                WHERE question=%s ORDER BY id""",
+                (q["id"],),
+            ).fetchall()
+        if op == "clearChat":
+            db.execute("DELETE FROM chat_turns WHERE question=%s", (q["id"],))
+            return True
+        if op == "chat":
+            return chat(
+                db,
+                call,
+                p,
+                q,
+                clean(data, "message", 2000, True).strip(),
+                data.get("examples") is True,
             )
         if op == "delete":
             db.execute("DELETE FROM questions WHERE id=%s", (q["id"],))
@@ -236,6 +255,10 @@ def execute(db, data, call=infer):
             )
             return result
         raise Problem("Unknown operation.")
+    db.execute(
+        "DELETE FROM chat_turns WHERE question IN (SELECT id FROM questions WHERE project=%s)",
+        (pid,),
+    )
     # Changes to the reference material invalidate all cached reviews in this project.
     db.execute(
         "DELETE FROM reviews WHERE question IN (SELECT id FROM questions WHERE project=%s)",
