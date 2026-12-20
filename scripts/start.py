@@ -33,6 +33,13 @@ class Halt(Exception):
 
 
 def updates(folder=STATE):
+    # An explicitly provisioned organisation pack always has priority.
+    if not (folder / "library.json").exists() and (folder / "public").exists():
+        folder = folder / "public"
+        if not (folder / "library.json").is_file():
+            raise Halt(
+                "Public snapshot incomplete. Finish make knowledge before starting."
+            )
     pack = folder / "library.json"
     if not pack.exists():
         return None
@@ -56,6 +63,7 @@ def updates(folder=STATE):
         input=content,
         check=True,
     )
+    print("Using verified offline pack", pack, flush=True)
     return json.loads(content)
 
 
@@ -421,8 +429,14 @@ def main():
             with subprocess.Popen(
                 cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf-8"
             ) as worker:
+                indexed = 0
+                loading = True
 
                 def verified_inference(method, payload):
+                    nonlocal indexed
+                    if loading and method == "embed":
+                        indexed += len(payload)
+                        print(f"Embedding passages through {indexed}…", flush=True)
                     if pins != digests():
                         raise Halt(
                             "Installed models changed. Stop and verify before continuing."
@@ -437,6 +451,11 @@ def main():
                 init = session.run({"op": "init", "digest": pins, "notes": updates()})
                 if not init.get("value"):
                     raise Halt(init.get("error", "Indexing failed."))
+                loading = False
+                print(
+                    "Index ready. Run make knowledge-status in a second terminal.",
+                    flush=True,
+                )
                 with server(session) as s:
                     print(
                         f"Open in a private window: http://{s.address}/#{s.secret}",
