@@ -303,7 +303,7 @@ function library() {
   tab = "library";
   p = q = null;
   chrome("Knowledge library");
-  page.innerHTML = `<div class="stack"><h1>Knowledge library</h1><p>Local reference notes for UK technology bids. Check applicability against the current tender and official guidance.</p>
+  page.innerHTML = `<div class="stack"><h1>Knowledge library</h1><p>${home.library.length} local documents · ${home.library.filter(item => item.title.startsWith("Source · ")).length} downloaded pages. URLs are citations only. Check applicability against the current tender and official guidance.</p>
  <input type="search" id="filter" aria-label="Search library" placeholder="Search topics or guidance…">
  <div class="tabs" id="categories"></div><div class="cards" id="cards"></div></div>`;
   let kind = "UK procurement";
@@ -320,7 +320,7 @@ function library() {
       entries
         .map(
           (x) =>
-            `<div class="note"><span class="label">${esc(x.ref.split(" • ")[1])}</span><h3>${esc(x.title)}</h3><p>${esc(x.body.slice(0, 130))}…</p>${btn("reference", "Read note", "book", "ghost", x.id)}</div>`,
+            `<div class="note"><span class="label">${esc(x.ref.split(" • ")[1])}</span><h3>${esc(x.title)}</h3><p>${esc(x.body.slice(0, 130))}…</p>${btn("reference", "Read offline", "book", "ghost", x.id)}</div>`,
         )
         .join("") || "<p>No matches in this collection.</p>";
   }
@@ -398,7 +398,7 @@ async function action(type, id) {
       const card = home.library.find((i) => i.id === id);
       return show(
         card.title,
-        `<div class="stack"><p>${esc(card.body)}</p><small>${esc(card.ref)}</small></div>`,
+        `<div class="stack"><p class="prose">${esc(card.body)}</p><small>${esc(card.ref)}</small></div>`,
       );
     }
     case "example":

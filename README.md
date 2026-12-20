@@ -22,9 +22,12 @@ Quit the regular Ollama menu-bar app after the downloads. The launcher uses its 
 git clone https://github.com/ehsankhfr/rfp-assist.git
 cd rfp-assist
 make prepare
+make knowledge
 ```
 
-This fetches the pinned PostgreSQL image, builds the Python worker with hash-checked dependencies and records the two local model identities in `~/.rfp-assist/models.lock`. No project data or prompts are involved. Treat the first lock as trust on first use. Check the identities against your approved distribution. Re-run `make pin` only for a verified change. For an air gap, stage the code, models and images on a separate trusted computer and follow [the transfer procedure](SECURITY.md).
+`make prepare` fetches the pinned PostgreSQL image, builds the Python worker with hash-checked dependencies and records the two local model identities in `~/.rfp-assist/models.lock`. No project data or prompts are involved. Treat the first lock as trust on first use. Check the identities against your approved distribution. Re-run `make pin` only for a verified change. For an air gap, stage the code, models and images on a separate trusted computer and follow [the transfer procedure](SECURITY.md).
+
+`make knowledge` downloads the 47 public HTML pages in [the source catalogue](scripts/sources.tsv), extracts plain text and signs a local snapshot alongside the 43 bundled notes. It uses Python and OpenSSH, never opens your database and does not send project content. Review the source list and applicable use terms first. Skip this step to use the bundled notes alone on a fresh install. See [offline updates](UPDATES.md) for refreshing or transferring the snapshot.
 
 ### 2. Disconnect before opening projects
 
@@ -37,7 +40,9 @@ make start
 
 `make check` uses synthetic text to test embeddings and structured generation. It loads both models sequentially. `make start` refuses to start with detected external connectivity or changed model identities. Initial indexing may take a few minutes. Open the **complete session link printed in Terminal**. The port and token change on each start. Keep this link private.
 
-In another terminal in the same directory run `make audit` while the workspace is open. It checks container interfaces and database TCP settings. Read [Security boundaries](SECURITY.md) before using confidential data. A software check cannot guarantee an air gap.
+Once the session link appears, run `make knowledge-status` in a second terminal in this directory. This reads actual public document, downloaded page, vector and dimension counts from PostgreSQL. With all 47 pages you should see 46 UK procurement and 44 engineering documents. Passage counts depend on source content. Check the **Knowledge library** for “Assessing Competitive Tenders” and open the page offline. Review an answer and inspect **Sources** to see which passages were selected. A URL is only a citation.
+
+Run `make audit` while the workspace is open. It checks container interfaces and database TCP settings. Read [Security boundaries](SECURITY.md) before using confidential data. A software check cannot guarantee an air gap.
 
 ### 3. Respond to a tender
 
