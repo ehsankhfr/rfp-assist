@@ -99,17 +99,18 @@ def bootstrap(db, call, model_id, notes=None):
         db.execute("DELETE FROM reviews")
 
 
-def retrieve(db, call, pid, query):
+def retrieve(db, call, pid, query, examples=True):
     # Reciprocal rank fusion preserves useful exact matches such as certification names.
     vec = next(vectors(call, ["task: search result | query: " + query[:3200]]))
     terms = list(dict.fromkeys(re.findall(r"[A-Za-z0-9]{3,40}", query.lower())))[:100]
     return db.execute(
         """
     WITH eligible AS (
-      SELECT d.kind,d.title,d.ref,c.body,c.seq,c.id,
+      SELECT d.id AS doc,d.kind,d.title,d.ref,c.body,c.seq,c.id,
         c.embedding <=> %s::vector AS distance, ts_rank_cd(c.words,websearch_to_tsquery('english',%s)) AS relevance
       FROM docs d JOIN chunks c ON c.doc=d.id
-      WHERE d.project=%s OR d.project IS NULL
+      WHERE (d.project=%s OR d.project IS NULL)
+        AND (d.kind <> 'Example' OR %s)
     ), ranks AS (
       SELECT *, row_number() OVER(PARTITION BY kind ORDER BY distance,id) AS semantic,
         row_number() OVER(PARTITION BY kind ORDER BY relevance DESC,id) AS keyword
@@ -118,10 +119,16 @@ def retrieve(db, call, pid, query):
       SELECT *,row_number() OVER(PARTITION BY kind ORDER BY
        1.0/(20+semantic) + CASE WHEN relevance>0 THEN 1.0/(20+keyword) ELSE 0 END DESC,distance,id) AS pos
       FROM ranks
+    ), diverse AS (
+      SELECT *, row_number() OVER(PARTITION BY doc ORDER BY pos) AS in_doc
+      FROM combined
+    ), selected AS (
+      SELECT *, row_number() OVER(PARTITION BY kind ORDER BY pos) AS choice
+      FROM diverse WHERE kind <> 'Example' OR in_doc=1
     )
-    SELECT kind,title,ref,body,seq FROM combined
-     WHERE pos <= CASE kind WHEN 'Tender' THEN 5 WHEN 'Evidence' THEN 2 ELSE 3 END
+    SELECT kind,title,ref,body,seq FROM selected
+     WHERE choice <= CASE kind WHEN 'Tender' THEN 5 WHEN 'Evidence' THEN 2 ELSE 3 END
      ORDER BY CASE kind WHEN 'Tender' THEN 1 WHEN 'Evidence' THEN 2 ELSE 3 END,pos,kind
     """,
-        (vec, " OR ".join(terms), pid),
+        (vec, " OR ".join(terms), pid, examples),
     ).fetchall()
