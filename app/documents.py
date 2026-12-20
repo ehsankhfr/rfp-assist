@@ -1,6 +1,7 @@
 """Parse a bounded amount of text, without executing macros or fetching links."""
 
 import base64
+import subprocess
 from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile
@@ -49,6 +50,33 @@ def word(stream):
             yield item.text
 
 
+def legacy_word(data):
+    """Read binary Word documents via stdin. No file paths or Office automation."""
+    if not data.startswith(bytes.fromhex("D0CF11E0A1B11AE1")):
+        raise Problem(
+            "Expected a binary Word DOC. Save the original as DOCX or TXT and retry."
+        )
+    try:
+        result = subprocess.run(
+            ["antiword", "-m", "UTF-8.txt", "-w", "0", "-"],
+            input=data,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=15,
+            check=True,
+        )
+    except FileNotFoundError:
+        raise Problem("DOC support requires rebuilding the worker image.") from None
+    except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
+        raise Problem(
+            "Could not read this DOC. Remove password protection or save it as DOCX."
+        ) from None
+    text = bounded(result.stdout.decode("utf-8").splitlines())
+    if not text:
+        raise Problem("No readable text in this DOC. Try saving it as DOCX or TXT.")
+    return text
+
+
 def pdf(stream):
     for i, page in enumerate(PdfReader(stream).pages, 1):
         text = page.extract_text()
@@ -65,6 +93,8 @@ def extract(name, encoded):
         data = base64.b64decode(encoded, validate=True)
         if len(data) > 12 * 1024**2:
             raise Problem("Each upload must be under 12 MiB.")
+        if suffix == ".doc":
+            return legacy_word(data)
         stream = BytesIO(data)
         if suffix in {".xlsx", ".docx"}:
             with ZipFile(stream) as archive:
@@ -79,7 +109,7 @@ def extract(name, encoded):
             return bounded(pdf(stream))
         if suffix in {".txt", ".md"}:
             return bounded(data.decode("utf-8-sig").splitlines())
-        raise Problem("Choose a PDF, DOCX, XLSX, TXT or Markdown file.")
+        raise Problem("Choose a PDF, DOC, DOCX, XLSX, TXT or Markdown file.")
     except Problem:
         raise
     except Exception:

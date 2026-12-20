@@ -35,6 +35,8 @@ make knowledge
 
 `make knowledge` downloads the 47 public HTML pages in [the source catalogue](scripts/sources.tsv), extracts plain text and signs a local snapshot alongside the 43 bundled notes. It uses Python and OpenSSH, never opens your database and does not send project content. Review the source list and applicable use terms first. Skip this step to use the bundled notes alone on a fresh install. See [offline updates](UPDATES.md) for refreshing or transferring the snapshot.
 
+If you are upgrading an existing installation for DOC support, run `docker compose build worker` while online after updating the code. Your database and models are retained. Verify the rebuilt parser offline with `make test-imports`.
+
 ### 2. Disconnect before opening projects
 
 Turn off Wi-Fi, unplug Ethernet and tethering, disconnect VPNs, and disable nearby sharing. Use a private, extension-free browser window with sync, online writing aids and translation disabled. Keep Colima running. On the Mac run
@@ -126,7 +128,7 @@ The bundled snapshot contains 21 [UK procurement](knowledge/uk-procurement.md) a
 ## Limits and tests
 
 - One trusted local operator. Each project has a private evidence collection. There is no shared cross-buyer evidence search.
-- Accepts searchable PDF, DOCX, XLSX, UTF-8 TXT and Markdown. Limit 12 MiB and 300,000 extracted characters per upload. Scans require separate local OCR. Word headers, text boxes, tracked changes, visual layout, images and spreadsheet calculations may be missing. Use cached spreadsheet values and check visible sheets. Paste important exclusions or tables explicitly.
+- Accepts searchable PDF, binary Word DOC (Word 97–2003), DOCX, XLSX, UTF-8 TXT and Markdown. Limit 12 MiB and 300,000 extracted characters per upload. Legacy DOC text is extracted with Antiword inside the offline worker. Convert encrypted documents or RTF files labelled .doc to unprotected DOCX first. Scans require separate local OCR. Word headers, text boxes, tracked changes, visual layout, images and spreadsheet calculations may be missing. Use cached spreadsheet values and check visible sheets. Paste important exclusions or tables explicitly.
 - The launcher requests a 24,576-token context and caps generation at 4,096 tokens. Review long answers in sections. Extracted questions and estimated scores are aids to human review. Word counting uses whitespace.
 - `make test` runs standard-library launcher tests. `make integration` uses the prepared images, an isolated temporary Compose project, real pgvector and deterministic model responses. It removes its own temporary volumes afterwards. `make check` is the separate real-model smoke test.
 - If `make check` reports `structured output is unavailable` and both Homebrew Ollama and Ollama.app are installed, select the app's CLI in the same terminal before running `make check` and `make start`: `export PATH="/Applications/Ollama.app/Contents/Resources:$PATH"`. Some Homebrew installations lack the MLX structured-output library. The launcher uses the first `ollama` on `PATH`.
