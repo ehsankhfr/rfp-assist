@@ -11,6 +11,7 @@ import zipfile
 from scripts.start import Session, local_engine
 
 calls = []
+chat_inputs = []
 fail_second = False
 
 
@@ -19,6 +20,7 @@ def model(method, payload):
         return [list(hashlib.sha256(x.encode()).digest()) * 24 for x in payload]
     assert method == "chat"
     if "reply" in payload["schema"]["properties"]:
+        chat_inputs.append(payload["input"])
         material = json.loads(payload["input"])
         assert "InternalOrchid" not in payload["input"]
         assert material["sources"]["D"]["body"] == "We deliver."
@@ -113,6 +115,29 @@ def test(session):
         and calls[-1]["system"] != calls[-2]["system"]
     )
     assert "PrivateCoach" not in str(calls[-1])
+    other = call("add", project=a, title="Another question", draft="We deliver.")["id"]
+    other_params = dict(project=a, id=other, version=1)
+    for kind in ("Tender", "Evidence"):
+        doc = dict(question=other, kind=kind, name=kind, body="Scoped" + kind)
+        call("uploadQuestion", True, project=b, **doc)
+        call("uploadQuestion", project=a, **doc)
+    assert call("conversation", **params)
+    assert call("open", project=a)["questions"][0]["review"]
+    call("review", independent=True, **other_params)
+    call("chat", message="read", **other_params)
+    for text in [calls[-1]["input"], calls[-2]["input"], chat_inputs[-1]]:
+        assert "ScopedTender" in text and "ScopedEvidence" in text
+    call("review", **params)
+    call("chat", message="read", **params)
+    assert "Scoped" not in calls[-1]["input"] and "Scoped" not in chat_inputs[-1]
+    scoped = [d for d in call("open", project=a)["documents"] if d["question"] == other]
+    assert len(scoped) == 2
+    call("removeDoc", project=a, id=scoped[0]["id"])
+    assert not call("conversation", **other_params)
+    assert call("conversation", **params)
+    assert not call("open", project=a)["questions"][1]["review"]
+    call("delete", **other_params)
+    assert all(not d["question"] for d in call("open", project=a)["documents"])
     # Old drafts influence only coaching and never count as approved evidence.
     for pid, text in [
         (a, "PriorPattern"),

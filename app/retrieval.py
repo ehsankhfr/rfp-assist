@@ -100,7 +100,7 @@ def bootstrap(db, call, model_id, notes=None):
         db.execute("DELETE FROM chat_turns")
 
 
-def retrieve(db, call, pid, query, examples=True):
+def retrieve(db, call, pid, question, query, examples=True):
     # Reciprocal rank fusion preserves useful exact matches such as certification names.
     vec = next(vectors(call, ["task: search result | query: " + query[:3200]]))
     terms = list(dict.fromkeys(re.findall(r"[A-Za-z0-9]{3,40}", query.lower())))[:100]
@@ -111,6 +111,7 @@ def retrieve(db, call, pid, query, examples=True):
         c.embedding <=> %s::vector AS distance, ts_rank_cd(c.words,websearch_to_tsquery('english',%s)) AS relevance
       FROM docs d JOIN chunks c ON c.doc=d.id
       WHERE (d.project=%s OR d.project IS NULL)
+        AND (d.question IS NULL OR d.question=%s)
         AND (d.kind <> 'Example' OR %s)
     ), ranks AS (
       SELECT *, row_number() OVER(PARTITION BY kind ORDER BY distance,id) AS semantic,
@@ -131,5 +132,5 @@ def retrieve(db, call, pid, query, examples=True):
      WHERE choice <= CASE kind WHEN 'Tender' THEN 5 WHEN 'Evidence' THEN 2 ELSE 3 END
      ORDER BY CASE kind WHEN 'Tender' THEN 1 WHEN 'Evidence' THEN 2 ELSE 3 END,pos,kind
     """,
-        (vec, " OR ".join(terms), pid, examples),
+        (vec, " OR ".join(terms), pid, question, examples),
     ).fetchall()

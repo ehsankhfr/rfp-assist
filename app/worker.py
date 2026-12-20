@@ -56,7 +56,7 @@ def project(db, pid):
         (pid,),
     ).fetchall()
     result["documents"] = db.execute(
-        """SELECT id,title,kind,length(body) AS size FROM docs
+        """SELECT id,title,kind,question,length(body) AS size FROM docs
        WHERE project=%s ORDER BY id""",
         (pid,),
     ).fetchall()
@@ -90,12 +90,20 @@ def execute(db, data, call=infer):
     if op == "removeProject":
         db.execute("DELETE FROM projects WHERE id=%s", (pid,))
         return True
+    scope = None
     if op == "brief":
         db.execute(
             "UPDATE projects SET name=%s,brief=%s WHERE id=%s",
             (clean(data, "name", 140, True), clean(data, "brief", 6000), pid),
         )
-    elif op == "upload":
+    elif op in ("upload", "uploadQuestion"):
+        if op == "uploadQuestion":
+            if data["kind"] not in ("Tender", "Evidence"):
+                raise Problem("Select a client document or approved evidence.")
+            scope = one(
+                db, "SELECT id FROM questions WHERE project=%s AND id=%s",
+                pid, int(data["question"]),
+            )["id"]
         title = clean(data, "name", 230, True)
         body = (
             extract(clean(data, "filename", 255) or title, data["file"])
@@ -108,20 +116,21 @@ def execute(db, data, call=infer):
             raise Problem("Select a private document type.")
         doc = one(
             db,
-            "INSERT INTO docs(project,kind,title,ref,body) VALUES(%s,%s,%s,'Project file',%s) RETURNING *",
+            "INSERT INTO docs(project,question,kind,title,ref,body) VALUES(%s,%s,%s,%s,'Project file',%s) RETURNING *",
             pid,
+            scope,
             kind,
             title,
             body,
         )
         index(db, call, [doc])
     elif op == "removeDoc":
-        one(
+        scope = one(
             db,
-            "DELETE FROM docs WHERE project=%s AND id=%s RETURNING id",
+            "DELETE FROM docs WHERE project=%s AND id=%s RETURNING question",
             pid,
             int(data["id"]),
-        )
+        )["question"]
     elif op == "read":
         return one(
             db, "SELECT * FROM docs WHERE project=%s AND id=%s", pid, int(data["id"])
@@ -255,6 +264,10 @@ def execute(db, data, call=infer):
             )
             return result
         raise Problem("Unknown operation.")
+    if scope is not None:
+        db.execute("DELETE FROM chat_turns WHERE question=%s", (scope,))
+        db.execute("DELETE FROM reviews WHERE question=%s", (scope,))
+        return True
     db.execute(
         "DELETE FROM chat_turns WHERE question IN (SELECT id FROM questions WHERE project=%s)",
         (pid,),

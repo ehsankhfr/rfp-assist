@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS docs(
  kind text,
  title text NOT NULL, ref text NOT NULL, body text NOT NULL
 );
+ALTER TABLE docs ADD COLUMN IF NOT EXISTS question int REFERENCES questions ON DELETE CASCADE;
 -- Upgrade existing project stores in the same transaction as bootstrap.
 DO $migration$
 BEGIN
