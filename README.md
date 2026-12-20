@@ -2,6 +2,8 @@
 
 A single-user, offline writing and review workspace for UK technology tenders. Paste the buyer’s question and your draft, attach the schedules and your approved evidence, and inspect Gemma’s proposed edits alongside references. The independent reviewer is optional and **off by default**.
 
+See the [secure Mac startup and shutdown guide](SECURE-OPERATIONS.md) for first installation, offline checks, daily use and crash recovery.
+
 ## Get started on a Mac
 
 Use an Apple Silicon Mac, a recent [Ollama](https://github.com/ollama/ollama/releases) CLI with Gemma 4 and EmbeddingGemma 2 support, [Colima](https://github.com/abiosoft/colima) with Docker and Compose v2 support, Python 3.10+ and Make. The launcher uses only the Python standard library. Allow room for model files, context, Colima and macOS. Start with the synthetic example to assess memory use and speed.

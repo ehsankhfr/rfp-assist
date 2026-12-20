@@ -2,6 +2,8 @@
 
 Use this workspace on a trusted, single-user machine. Read your customer's rules about AI, classified material, personal data and disclosure first. Model origin and an offline toggle do not establish confidentiality.
 
+Follow the [secure startup and shutdown guide](SECURE-OPERATIONS.md) for operational checks and incident recovery.
+
 ## What runs where
 
 - Both containers use `network_mode: none` and publish no ports. PostgreSQL also has TCP disabled. The worker is non-root, capability-free and read-only apart from temporary memory. The private socket volume is read-only on the worker. The database only accepts a local peer-authenticated administrator and a limited writer over its socket after initialisation. Access to Docker or the socket volume implies access to customer data.
