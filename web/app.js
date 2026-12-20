@@ -361,7 +361,7 @@ function upload() {
     "Add a document",
     `<form class="stack" data-op="upload">
  <label>Use as<select name="kind"><option value="Tender">Tender document</option><option value="Evidence">Approved company evidence</option></select></label>
- <label>Upload a file<input type="file" name="file" accept=".txt,.md,.pdf,.docx,.xlsx"></label><small>Up to 12 MiB. Use searchable PDFs. Check the imported text for missing content.</small>
+ <label>Upload a file<input type="file" name="file" accept=".txt,.md,.pdf,.doc,.docx,.xlsx"></label><small>DOC, DOCX, searchable PDF, UTF-8 TXT, XLSX or Markdown. Up to 12 MiB. Check the imported text for missing content.</small>
  <label>Or paste text<textarea rows="5" name="body" maxlength="300000"></textarea></label>
  <label>Source name<input name="name" maxlength="230" placeholder="Defaults to the filename"></label>
  <button class="primary">Add to project</button></form>`,

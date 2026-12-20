@@ -29,3 +29,7 @@ knowledge:
 	python3 scripts/sources.py
 knowledge-status:
 	docker compose exec -T database psql -U writer -d tenders -v ON_ERROR_STOP=1 -c "SELECT d.kind, count(DISTINCT d.id) AS documents, count(DISTINCT d.id) FILTER (WHERE d.title LIKE 'Source · %') AS downloaded_pages, count(c.embedding) AS vectors, min(vector_dims(c.embedding)) AS dimensions FROM docs d LEFT JOIN chunks c ON c.doc=d.id WHERE d.project IS NULL GROUP BY d.kind ORDER BY d.kind"
+
+.PHONY: test-imports
+test-imports:
+	docker compose run --pull never --rm -T --no-deps --entrypoint python -v "$(CURDIR)/tests/imports.py:/work/imports.py:ro" worker imports.py
