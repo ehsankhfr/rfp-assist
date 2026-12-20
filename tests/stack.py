@@ -54,7 +54,8 @@ def test(session):
         return reply["value"]
 
     call("init", digest="test")
-    assert len(call("home")["library"]) >= 43
+    initial = call("home")
+    assert len(initial["library"]) >= 43
     a, b = (call("create", name=n)["id"] for n in ["Customer A", "Customer B"])
     for pid, body in [(a, "PrivateHydrangea"), (b, "InternalOrchid")]:
         call("upload", project=pid, kind="Evidence", name="Test", body=body)
@@ -87,6 +88,35 @@ def test(session):
         and calls[-1]["system"] != calls[-2]["system"]
     )
     assert "PrivateCoach" not in str(calls[-1])
+    # Old drafts influence only coaching and never count as approved evidence.
+    for pid, text in [
+        (a, "PriorPattern"),
+        (a, "AnotherPattern"),
+        (b, "InternalOrchid"),
+    ]:
+        call(
+            "upload",
+            project=pid,
+            name="Previous customer",
+            filename="answer.txt",
+            file=base64.b64encode((text + " recovery " * 200).encode()).decode(),
+            kind="Example",
+        )
+    pair = call("review", independent=True, **params)
+    assert len(pair["examples"]) == 2
+    assert all(x["kind"] != "Example" for x in pair["sources"].values())
+    coach = json.loads(calls[-2]["input"])
+    assert len(coach.pop("writing_examples")) == 2
+    assert coach == json.loads(calls[-1]["input"])
+    assert "Previous customer" not in calls[-2]["input"]
+    assert "PriorPattern" not in calls[-1]["input"]
+    assert not call("review", examples=False, **params)["examples"]
+    assert "writing_examples" not in calls[-1]["input"]
+    for d in call("open", project=a)["documents"]:
+        if d["kind"] == "Example":
+            call("discover", True, project=a, id=d["id"])
+            call("removeDoc", project=a, id=d["id"])
+    assert not call("review", **params)["examples"]
     fail_second = True
     partial = call("review", independent=True, **params)
     assert "primary" in partial and "warning" in partial
@@ -112,7 +142,7 @@ def test(session):
     assert "New text." in call("read", project=a, id=added)["body"]
     for pid in (a, b):
         call("removeProject", project=pid)
-    assert not call("home")["projects"]
+    assert call("home")["projects"] == initial["projects"]
     print("Isolated workflow tests passed.")
 
 

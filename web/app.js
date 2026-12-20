@@ -208,7 +208,7 @@ function matrix() {
 function documents() {
   $("#content").innerHTML +=
     `<div class="stack"><div class="row between"><h2>Project documents</h2>${btn("upload", "Add document", "plus", "primary")}</div>
- <p>Tender documents describe the buyer’s requirements. Use evidence for approved case studies, policies and credentials. Both stay within this project.</p>
+ <p>Tender documents describe the buyer’s requirements. Use evidence for approved case studies, policies and credentials. Choose Previous RFP response for writing examples. All files stay within this project.</p>
  ${p.documents.map((d) => `<div class="listitem">${icon("file")}<div><b>${esc(d.title)}</b><small>${d.kind} · ${d.size.toLocaleString()} characters</small></div><span class="row">${d.kind === "Tender" ? btn("discover", "Find questions", "lens", "ghost", d.id) : ""}${mini("read", "Read extracted text", "book", d.id)}${mini("removeDoc", "Delete file", "trash", d.id)}</span></div>`).join("") || '<div class="hint">Upload a file or paste the text to make it searchable during review.</div>'}</div>`;
 }
 function editor() {
@@ -219,6 +219,7 @@ function editor() {
  <textarea id="draft" placeholder="Paste your draft or start writing here…" maxlength="24000" spellcheck="false" autocomplete="off">${esc(q.draft)}</textarea>
  <div class="row between rule"><span id="counter"></span><div class="row"><small id="status">Saved locally</small>${btn("save", "Save draft")}</div></div></div>
  <div class="panel review stack"><div class="row between"><h2 class="row">${icon("star")} Draft review</h2>${tag("Gemma 4", "good")}</div>
+ ${p.documents.some((d) => d.kind === "Example") ? '<div class="stack tight"><label class="row"><input type="checkbox" id="useExamples" checked>Use previous RFP responses</label><small>Up to three examples guide wording and structure. The independent reviewer never sees them.</small></div>' : ""}
  <div class="stack tight"><label class="row"><input type="checkbox" id="independent" ${independent ? "checked" : ""}>Independent reviewer</label><small>Optional blind pass by the same model. It sees the draft and sources without the first review.</small></div>
  ${btn("review", q.draft ? "Review response" : "Suggest a draft", "star", "primary")}<div id="assessment" class="stack"></div></div></div>`;
   count();
@@ -274,19 +275,26 @@ function assessment() {
   const summary = r[reviewTab];
   let body = "";
   if (reviewTab === "sources") {
-    body = Object.entries(r.sources)
-      .map(
-        ([id, s]) =>
-          `<details class="note"><summary>${esc(id)} · ${esc(s.kind)}<br>${esc(s.title)}</summary><p>${esc(s.body)}</p><small>${esc(s.ref)} ${s.seq ? "· section " + s.seq : ""}</small></details>`,
-      )
-      .join("");
+    body =
+      (r.examples || [])
+        .map(
+          (x) =>
+            `<details class="note"><summary>Writing example · ${esc(x.title)}</summary><p>${esc(x.body)}</p><small>Section ${x.seq} · Style only</small></details>`,
+        )
+        .join("") +
+      Object.entries(r.sources)
+        .map(
+          ([id, s]) =>
+            `<details class="note"><summary>${esc(id)} · ${esc(s.kind)}<br>${esc(s.title)}</summary><p>${esc(s.body)}</p><small>${esc(s.ref)} ${s.seq ? "· section " + s.seq : ""}</small></details>`,
+        )
+        .join("");
   } else {
     body = `<section class="stack"><div class="prose">${esc(summary.summary)}</div>
  ${summary.findings.map((f) => `<div class="note stack tight"><h3>${esc(f.gap)}</h3><p>${esc(f.action)}</p>${f.source ? `<details><summary>${esc(f.source)} · ${esc(r.sources[f.source].title)}</summary><blockquote>${esc(f.quote)}</blockquote></details>` : tag(f.unverified ? "Quote unverified" : "Editorial judgement", "amber")}</div>`).join("")}
  ${summary.suggestion ? btn("compare", "Compare suggested wording", "pen") : ""}
  <small>Check every claim and commitment. Any marks are estimates.</small></section>`;
   }
-  a.innerHTML = `${r.warning ? `<p>${esc(r.warning)}</p>` : ""}<div class="tabs">${[["primary", "Feedback"], ...(r.independent ? [["independent", "Second read"]] : []), ["sources", "Sources"]].map(([k, s]) => btn(k, s, "", reviewTab === k ? "active" : "")).join("")}</div>${body}`;
+  a.innerHTML = `${r.examples?.length ? `<small>Writing examples supplied to Gemma · ${r.examples.length}. See Sources for the passages.</small>` : ""}${r.warning ? `<p>${esc(r.warning)}</p>` : ""}<div class="tabs">${[["primary", "Feedback"], ...(r.independent ? [["independent", "Second read"]] : []), ["sources", "Sources"]].map(([k, s]) => btn(k, s, "", reviewTab === k ? "active" : "")).join("")}</div>${body}`;
 }
 function questionForm(item = {}, edit = false) {
   show(
@@ -303,7 +311,7 @@ function library() {
   tab = "library";
   p = q = null;
   chrome("Knowledge library");
-  page.innerHTML = `<div class="stack"><h1>Knowledge library</h1><p>${home.library.length} local documents · ${home.library.filter(item => item.title.startsWith("Source · ")).length} downloaded pages. URLs are citations only. Check applicability against the current tender and official guidance.</p>
+  page.innerHTML = `<div class="stack"><h1>Knowledge library</h1><p>${home.library.length} local documents · ${home.library.filter((item) => item.title.startsWith("Source · ")).length} downloaded pages. URLs are citations only. Check applicability against the current tender and official guidance.</p>
  <input type="search" id="filter" aria-label="Search library" placeholder="Search topics or guidance…">
  <div class="tabs" id="categories"></div><div class="cards" id="cards"></div></div>`;
   let kind = "UK procurement";
@@ -360,7 +368,8 @@ function upload() {
   show(
     "Add a document",
     `<form class="stack" data-op="upload">
- <label>Use as<select name="kind"><option value="Tender">Tender document</option><option value="Evidence">Approved company evidence</option></select></label>
+ <label>Use as<select name="kind"><option value="Tender">Tender document</option><option value="Evidence">Approved company evidence</option><option value="Example">Previous RFP response</option></select></label>
+ <small>Remove confidential details from past responses before uploading. Examples guide style and structure only.</small>
  <label>Upload a file<input type="file" name="file" accept=".txt,.md,.pdf,.doc,.docx,.xlsx"></label><small>DOC, DOCX, searchable PDF, UTF-8 TXT, XLSX or Markdown. Up to 12 MiB. Check the imported text for missing content.</small>
  <label>Or paste text<textarea rows="5" name="body" maxlength="300000"></textarea></label>
  <label>Source name<input name="name" maxlength="230" placeholder="Defaults to the filename"></label>
@@ -474,7 +483,12 @@ async function action(type, id) {
       return;
     }
     case "review":
-      q.review = await api("review", { id: q.id, version: q.version, independent });
+      q.review = await api("review", {
+        id: q.id,
+        version: q.version,
+        independent,
+        examples: $("#useExamples")?.checked === true,
+      });
       reviewTab = "primary";
       assessment();
       return;

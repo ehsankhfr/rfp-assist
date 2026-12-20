@@ -16,9 +16,21 @@ CREATE TABLE IF NOT EXISTS history(
 CREATE TABLE IF NOT EXISTS docs(
  id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  project int REFERENCES projects ON DELETE CASCADE,
- kind text CHECK(kind IN ('UK procurement','Engineering','Tender','Evidence')),
+ kind text,
  title text NOT NULL, ref text NOT NULL, body text NOT NULL
 );
+-- Upgrade existing project stores in the same transaction as bootstrap.
+DO $migration$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                WHERE conrelid='docs'::regclass AND conname='docs_kind_with_examples') THEN
+   ALTER TABLE docs DROP CONSTRAINT IF EXISTS docs_kind_check;
+   ALTER TABLE docs ADD CONSTRAINT docs_kind_with_examples CHECK(
+     kind IN ('UK procurement','Engineering','Tender','Evidence')
+     OR (kind='Example' AND project IS NOT NULL));
+ END IF;
+END
+$migration$;
 CREATE TABLE IF NOT EXISTS chunks(
  id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  doc int NOT NULL REFERENCES docs ON DELETE CASCADE, seq int NOT NULL,

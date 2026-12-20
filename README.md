@@ -55,7 +55,7 @@ Run `make audit` while the workspace is open. It checks container interfaces and
 ### 3. Respond to a tender
 
 1. Choose **Try an example**, or **New RFP** and enter the buyer, dates, lot, constraints and scoring guidance in the brief.
-2. In **Documents**, add tender files and official clarifications as **Tender document**. Only add approved case studies, certifications or references as **Approved company evidence**. Both types are private to this project. Read back the extracted text.
+2. In **Documents**, add tender files and official clarifications as **Tender document**. Only add approved case studies, certifications or references as **Approved company evidence**. For earlier bids, select **Previous RFP response**. All three types are private to this project. Read back the extracted text.
 3. Use **Find questions** on a tender file or **Find in brief**. Check the wording against the original, select several questions, or edit one before adding it. You can also add a question manually. Include the published scoring bands, weighting, word cap and pass/fail criteria.
 4. Write or paste your answer. Use **Save draft** or ⌘S. Reviewing or navigating within the app saves pending edits. Closing the tab with unsaved changes can lose text.
 5. **Review response** checks your draft. An empty answer enables **Suggest a draft**. Check **Independent reviewer** for a second, blind buyer-side assessment using the same Gemma model, original draft and retrieved material. The second call gets no first-pass critique or suggested answer. It can repeat model errors. No additional model or online service is needed.
@@ -100,6 +100,14 @@ make start
 ```
 
 Open the new complete session link printed in Terminal. Your saved projects should be available; the old session link will not work.
+
+## Use previous responses as examples
+
+Choose **Documents → Add document → Previous RFP response**. Upload a DOC, DOCX, searchable PDF, UTF-8 TXT, XLSX or Markdown file, or paste the text. Add one document per example. Only import material you have permission to reuse and remove customer identifiers, sensitive terms and pricing first.
+
+**Use previous RFP responses** appears in Draft review when the project has examples. It defaults on. Uncheck it to run without examples. For both new drafts and reviews, the coach can see up to three relevant passages from distinct example files, subject to available context. Inspect the passages actually supplied under **Sources**. The independent reviewer gets the original answer and normal sources only.
+
+The coach is instructed to learn tone, structure and level of detail. Past responses cannot be cited as evidence or used for automatic tender question extraction. Supply verified claims separately as approved evidence. Check generated text for copied details or unsupported commitments before accepting it. Removing an example clears cached reviews but does not rewrite saved answers or history.
 
 ## Design
 

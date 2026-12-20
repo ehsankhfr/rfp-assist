@@ -104,7 +104,7 @@ def execute(db, data, call=infer):
         )
         body = clean({"body": body}, "body", 300000, True)
         kind = data["kind"]
-        if kind not in ("Tender", "Evidence"):
+        if kind not in ("Tender", "Evidence", "Example"):
             raise Problem("Select a private document type.")
         doc = one(
             db,
@@ -221,7 +221,14 @@ def execute(db, data, call=infer):
                 return q["version"] + 1
             return q["version"]
         if op == "review":
-            result = review(db, call, p, q, data.get("independent") is True)
+            result = review(
+                db,
+                call,
+                p,
+                q,
+                data.get("independent") is True,
+                examples=data.get("examples", True) is True,
+            )
             db.execute(
                 """INSERT INTO reviews(question,result) VALUES(%s,%s)
               ON CONFLICT(question) DO UPDATE SET result=excluded.result""",
