@@ -18,6 +18,19 @@ def model(method, payload):
     if method == "embed":
         return [list(hashlib.sha256(x.encode()).digest()) * 24 for x in payload]
     assert method == "chat"
+    if "reply" in payload["schema"]["properties"]:
+        material = json.loads(payload["input"])
+        assert "InternalOrchid" not in payload["input"]
+        assert material["sources"]["D"]["body"] == "We deliver."
+        if material["message"] == "follow up":
+            assert material["history"][0]["message"] == "initial"
+        return json.dumps(
+            {
+                "reply": "Test feedback",
+                "suggestion": "Better answer",
+                "refs": ["Q", "missing"],
+            }
+        )
     calls.append(payload)
     independent = "suggestion" not in payload["schema"]["properties"]
     if independent and fail_second:
@@ -77,6 +90,18 @@ def test(session):
     )
     assert len(call("open", project=b)["questions"]) == 2
     params = dict(project=a, id=q, version=1)
+    first = call("chat", message="initial", **params)
+    assert list(first["refs"]) == ["Q"]
+    call("chat", message="follow up", **params)
+    assert len(call("conversation", **params)) == 2
+    assert call("open", project=a)["questions"][0]["draft"] == "We deliver."
+    for op in ("chat", "conversation", "clearChat"):
+        call(op, True, project=b, id=q, version=1, message="wrong")
+    call("chat", True, **params, message="  ")
+    call("chat", True, project=a, id=q, version=0, message="stale")
+    call("clearChat", **params)
+    assert not call("conversation", **params)
+    call("chat", message="initial", **params)
     review = call("review", **params)
     assert len(calls) == 1 and "independent" not in review
     assert review["primary"]["findings"][0]["unverified"]
@@ -102,6 +127,7 @@ def test(session):
             file=base64.b64encode((text + " recovery " * 200).encode()).decode(),
             kind="Example",
         )
+    assert not call("conversation", **params)
     pair = call("review", independent=True, **params)
     assert len(pair["examples"]) == 2
     assert all(x["kind"] != "Example" for x in pair["sources"].values())

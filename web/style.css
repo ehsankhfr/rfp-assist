@@ -701,3 +701,19 @@ del {
     font-size: 18px;
   }
 }
+#transcript {
+  overflow-y: auto;
+  max-height: 46vh;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  scrollbar-gutter: stable;
+}
+#transcript article + article {
+  margin-top: 22px;
+}
+#transcript article {
+  padding-right: 6px;
+}
+#mode button {
+  font-size: 15px;
+}

@@ -12,7 +12,7 @@ Use this workspace on a trusted, single-user machine. Read your customer's rules
 
 ## Data handling
 
-Use FileVault, local-only storage and a protected browser profile. Disable cloud sync, Universal Clipboard and sharing. Project content, prior answers, source text, vectors and review snapshots live in the `rfp-assist_records` volume inside Docker. The original uploaded file bytes are processed in memory. Application request logging is suppressed and Docker logging is disabled. Protect swap, system diagnostics and Docker storage as sensitive. Deleting a project cascades through its data but is not forensic erasure. Word exports, backups, clipboard history and original files require separate handling. Never commit customer data. The Docker build context is restricted to application sources, reference notes and dependency locks.
+Use FileVault, local-only storage and a protected browser profile. Disable cloud sync, Universal Clipboard and sharing. Project content, prior answers, chat messages and their referenced passages, source text, vectors and review snapshots live in the `rfp-assist_records` volume inside Docker. The original uploaded file bytes are processed in memory. Application request logging is suppressed and Docker logging is disabled. Protect swap, system diagnostics and Docker storage as sensitive. Deleting a project cascades through its data but is not forensic erasure. Word exports, backups, clipboard history and original files require separate handling. Never commit customer data. The Docker build context is restricted to application sources, reference notes and dependency locks.
 
 ## Preparing for permanent disconnection
 

@@ -218,10 +218,23 @@ function editor() {
  <div class="row between rule"><label for="draft">Your response</label>${btn("history", "History", "clock", "ghost")}</div>
  <textarea id="draft" placeholder="Paste your draft or start writing here…" maxlength="24000" spellcheck="false" autocomplete="off">${esc(q.draft)}</textarea>
  <div class="row between rule"><span id="counter"></span><div class="row"><small id="status">Saved locally</small>${btn("save", "Save draft")}</div></div></div>
- <div class="panel review stack"><div class="row between"><h2 class="row">${icon("star")} Draft review</h2>${tag("Gemma 4", "good")}</div>
+ <div class="panel review stack"><div class="row between"><div class="tabs" id="mode">${btn("showReview", "Draft review", "", "active")}${btn("showChat", "Chat")}</div>${tag("Gemma 4", "good")}</div>
  ${p.documents.some((d) => d.kind === "Example") ? '<div class="stack tight"><label class="row"><input type="checkbox" id="useExamples" checked>Use previous RFP responses</label><small>Up to three examples guide wording and structure. The independent reviewer never sees them.</small></div>' : ""}
- <div class="stack tight"><label class="row"><input type="checkbox" id="independent" ${independent ? "checked" : ""}>Independent reviewer</label><small>Optional blind pass by the same model. It sees the draft and sources without the first review.</small></div>
- ${btn("review", q.draft ? "Review response" : "Suggest a draft", "star", "primary")}<div id="assessment" class="stack"></div></div></div>`;
+ <div id="chatPane" class="stack" hidden>
+ <div class="row between"><small>Local chat · This question only</small><button type="button" class="ghost" id="clearChat" data-action="clearChat">Clear chat</button></div>
+ <div id="transcript" role="log" aria-label="Conversation with Gemma"></div>
+ <div class="stack tight"><label>Message Gemma<textarea id="questionChat" rows="3" maxlength="2000" placeholder="Ask a question or request a rewrite…"></textarea></label>
+ <small>Sending saves your draft. Shift+Enter adds a line.</small>
+ ${btn("sendChat", "Send message", "arrow", "primary")}</div></div>
+ <div id="reviewPane" class="stack"><div class="stack tight"><label class="row"><input type="checkbox" id="independent" ${independent ? "checked" : ""}>Independent reviewer</label><small>Optional blind pass by the same model. It sees the draft and sources without the first review.</small></div>
+ ${btn("review", q.draft ? "Review response" : "Suggest a draft", "star", "primary")}<div id="assessment" class="stack"></div></div></div></div>`;
+  $("#questionChat").oninput = (e) => (q.prompt = e.target.value);
+  $("#questionChat").onkeydown = (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      $('[data-action="sendChat"]').click();
+    }
+  };
   count();
   assessment();
   $("#draft").oninput = () => {
@@ -245,6 +258,56 @@ function choose(id) {
   independent = false;
   render();
 }
+function showTurns() {
+  const log = $("#transcript");
+  log.innerHTML =
+    q.turns
+      .map(
+        (t, i) => `<article class="stack tight">
+ <div class="hint prose"><b>You</b> · Draft v${t.version}\n${esc(t.message)}</div>
+ <div class="prose"><b class="accent">Gemma</b>\n${esc(t.reply)}</div>
+ ${Object.entries(t.refs)
+   .map(
+     ([id, s]) =>
+       `<details class="note"><summary>${esc(id)} · ${esc(s.title)}</summary><p>${esc(s.body)}</p><small>${esc(s.ref)}</small></details>`,
+   )
+   .join("")}
+ ${t.suggestion ? btn("compareChat", "Compare wording", "pen", "", i) : ""}
+ </article>`,
+      )
+      .join("") ||
+    '<div class="hint"><h3>Ask about this answer</h3><p>Try “Which claims need evidence?” or “Rewrite this in 150 words.”</p></div>';
+  log.scrollTop = log.scrollHeight;
+  $("#clearChat").disabled = !q.turns.length;
+}
+async function chatPane(open) {
+  if (open) q.turns = await api("conversation", { id: q.id, version: q.version });
+  $("#reviewPane").hidden = open;
+  $("#chatPane").hidden = !open;
+  for (const button of $("#mode").children)
+    button.classList.toggle("active", button.dataset.action === (open ? "showChat" : "showReview"));
+  if (open) {
+    showTurns();
+    $("#questionChat").value = q.prompt || "";
+    requestAnimationFrame(() => $("#questionChat")?.focus());
+  }
+}
+async function sendChat() {
+  const box = $("#questionChat");
+  const message = box.value.trim();
+  if (!message) throw Error("Type a message for Gemma first.");
+  const turn = await api("chat", {
+    id: q.id,
+    version: q.version,
+    message,
+    examples: $("#useExamples")?.checked === true,
+  });
+  q.turns = [...q.turns, turn].slice(-20);
+  q.prompt = box.value = "";
+  showTurns();
+  requestAnimationFrame(() => box.focus());
+}
+
 function count() {
   const n = words($("#draft").value);
   $("#counter").innerHTML = tag(
@@ -395,6 +458,15 @@ async function example() {
 }
 async function action(type, id) {
   if (type === "close") return closeModal();
+  if (type === "showChat" || type === "showReview") return chatPane(type === "showChat");
+  if (type === "clearChat") {
+    if (confirm("Clear this question’s saved chat?")) {
+      await api("clearChat", { id: q.id, version: q.version });
+      q.turns = [];
+      showTurns();
+    }
+    return;
+  }
   await save();
   switch (type) {
     case "new":
@@ -482,6 +554,8 @@ async function action(type, id) {
       closeModal();
       return;
     }
+    case "sendChat":
+      return sendChat();
     case "review":
       q.review = await api("review", {
         id: q.id,
@@ -497,17 +571,20 @@ async function action(type, id) {
     case "sources":
       reviewTab = type;
       return assessment();
+    case "compareChat":
     case "compare": {
-      const next = q.review.primary.suggestion;
+      const next = type === "compareChat" ? q.turns[id].suggestion : q.review.primary.suggestion;
       return show(
         "Compare wording",
         `<div class="stack"><div class="row">${tag("Original · " + words(q.draft))}${tag("Proposed · " + words(next), q.cap && words(next) > q.cap ? "amber" : "good")}</div>
  <div class="prose">${wordDiff(q.draft, next)}</div><h3>Proposed answer</h3><div class="hint prose">${esc(next)}</div><p>Verify evidence and commitments. Accepting saves a new version and clears the previous review.</p>
- <div class="row end">${btn("close", "Keep original")}${btn("accept", "Accept wording", "", "primary")}</div></div>`,
+ <div class="row end">${btn("close", "Keep original")}${btn(type === "compareChat" ? "acceptChat" : "accept", "Accept wording", "", "primary", id)}</div></div>`,
       );
     }
+    case "acceptChat":
     case "accept":
-      $("#draft").value = q.review.primary.suggestion;
+      $("#draft").value =
+        type === "acceptChat" ? q.turns[id].suggestion : q.review.primary.suggestion;
       dirty = true;
       await save();
       closeModal();
@@ -536,6 +613,7 @@ document.addEventListener("click", (event) => {
   run(
     () => action(type, Number(id)),
     {
+      sendChat: "Gemma is answering locally…",
       review: independent ? "Running both reviews locally…" : "Reviewing locally…",
       discover: "Reading tender questions…",
       export: "Preparing Word document…",

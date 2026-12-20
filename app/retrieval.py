@@ -97,6 +97,7 @@ def bootstrap(db, call, model_id, notes=None):
             (fingerprint,),
         )
         db.execute("DELETE FROM reviews")
+        db.execute("DELETE FROM chat_turns")
 
 
 def retrieve(db, call, pid, query, examples=True):
