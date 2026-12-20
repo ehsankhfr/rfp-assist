@@ -207,7 +207,7 @@ function matrix() {
 }
 function documents() {
   $("#content").innerHTML +=
-    `<div class="stack"><div class="row between"><h2>Project documents</h2>${btn("upload", "Add document", "plus", "primary")}</div>
+    `<div class="stack"><div class="row between"><h2>Project documents</h2><div class="row">${btn("folder", "Import examples folder", "folder")}${btn("upload", "Add document", "plus", "primary")}</div></div>
  <p>Tender documents describe the buyer’s requirements. Use evidence for approved case studies, policies and credentials. Choose Previous RFP response for writing examples. All files stay within this project.</p>
  ${p.documents.map((d) => `<div class="listitem">${icon("file")}<div><b>${esc(d.title)}</b><small>${d.kind} · ${d.size.toLocaleString()} characters</small></div><span class="row">${d.kind === "Tender" ? btn("discover", "Find questions", "lens", "ghost", d.id) : ""}${mini("read", "Read extracted text", "book", d.id)}${mini("removeDoc", "Delete file", "trash", d.id)}</span></div>`).join("") || '<div class="hint">Upload a file or paste the text to make it searchable during review.</div>'}</div>`;
 }
@@ -427,13 +427,98 @@ function wordDiff(before, after) {
   }
   return html;
 }
+const formats = ".txt,.md,.pdf,.doc,.docx,.xlsx";
+const maxBytes = 12 * 1024 ** 2;
+
+async function encodeFile(file) {
+  if (file.size > maxBytes) throw Error("This file is over 12 MiB.");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let raw = "";
+  for (let i = 0; i < bytes.length; i += 16384)
+    raw += String.fromCharCode(...bytes.subarray(i, i + 16384));
+  return btoa(raw);
+}
+
+function exampleFolder() {
+  if (!("webkitdirectory" in document.createElement("input")))
+    throw Error("This browser cannot select folders. Use Add document for individual responses.");
+  show(
+    "Import previous RFP responses",
+    `<form class="stack" data-op="folder">
+      <p>Choose a folder of redacted responses. Selected files become writing examples for this project only. Importing clears its reviews and chats.</p>
+      <label>Choose folder<input type="file" id="folder" webkitdirectory multiple required></label>
+      <small>Includes subfolders. DOC, DOCX, searchable PDF, UTF-8 TXT, XLSX and Markdown up to 12 MiB each. Check file and subfolder names for sensitive details.</small>
+      <div id="preview" class="folder-list" hidden></div>
+      <small id="selection" role="status"></small>
+      <button class="primary" disabled>Import selected examples</button></form>`,
+  );
+  const input = $("#folder"), preview = $("#preview"), submit = modal.querySelector("form button");
+  input.onchange = () => {
+    const existing = new Set(p.documents.filter(d => d.kind === "Example").map(d => d.title));
+    let skipped = 0;
+    preview.innerHTML = Array.from(input.files, (file, i) => {
+      const parts = file.webkitRelativePath.split("/");
+      const title = exampleTitle(file);
+      let reason = "";
+      if (parts.some(part => part.startsWith(".")) || file.name.startsWith("~$"))
+        reason = "Hidden or temporary";
+      else if (!formats.split(",").some(ext => file.name.toLowerCase().endsWith(ext)))
+        reason = "Unsupported format";
+      else if (!file.size) reason = "Empty file";
+      else if (file.size > maxBytes) reason = "Over 12 MiB";
+      else if ([...title].length > 230) reason = "Shorten the path to 230 characters";
+      if (reason) {
+        skipped++;
+        return `<small>${esc(title)} · ${reason}</small>`;
+      }
+      const duplicate = existing.has(title);
+      return `<label class="row"><input type="checkbox" value="${i}" ${duplicate ? "" : "checked"}>${esc(title)}${duplicate ? " · Name already imported" : ""}</label>`;
+    }).join("");
+    preview.hidden = !input.files.length;
+    preview.onchange = () => {
+      const count = preview.querySelectorAll(":checked").length;
+      $("#selection").textContent = `${count} selected · ${skipped} skipped`;
+      submit.disabled = !count;
+    };
+    preview.onchange();
+  };
+}
+
+function exampleTitle(file) {
+  return file.webkitRelativePath.split("/").slice(1).join("/") || file.name;
+}
+
+async function importExamples() {
+  const files = Array.from($("#preview").querySelectorAll(":checked"), box => $("#folder").files[box.value]);
+  if (!files.length) return;
+  const failures = [];
+  let imported = 0;
+  for (const [i, file] of files.entries()) {
+    $("#operation").textContent = `Indexing example ${i + 1} of ${files.length} locally…`;
+    try {
+      await api("upload", {
+        kind: "Example", name: exampleTitle(file), filename: file.name,
+        file: await encodeFile(file),
+      });
+      imported++;
+    } catch (err) {
+      failures.push(`<p>${esc(exampleTitle(file))} · ${esc(err.message)}</p>`);
+    }
+  }
+  show("Example import results", `<div class="stack">
+    <p>${imported} imported · ${failures.length} failed</p>
+    ${failures.length ? `<div class="folder-list">${failures.join("")}</div>` : ""}
+    ${btn("close", "Done", "", "primary")}</div>`);
+  if (imported) await openProject(p.id, q?.id, "docs");
+}
+
 function upload() {
   show(
     "Add a document",
     `<form class="stack" data-op="upload">
  <label>Use as<select name="kind"><option value="Tender">Tender document</option><option value="Evidence">Approved company evidence</option><option value="Example">Previous RFP response</option></select></label>
  <small>Remove confidential details from past responses before uploading. Examples guide style and structure only.</small>
- <label>Upload a file<input type="file" name="file" accept=".txt,.md,.pdf,.doc,.docx,.xlsx"></label><small>DOC, DOCX, searchable PDF, UTF-8 TXT, XLSX or Markdown. Up to 12 MiB. Check the imported text for missing content.</small>
+ <label>Upload a file<input type="file" name="file" accept="${formats}"></label><small>DOC, DOCX, searchable PDF, UTF-8 TXT, XLSX or Markdown. Up to 12 MiB. Check the imported text for missing content.</small>
  <label>Or paste text<textarea rows="5" name="body" maxlength="300000"></textarea></label>
  <label>Source name<input name="name" maxlength="230" placeholder="Defaults to the filename"></label>
  <button class="primary">Add to project</button></form>`,
@@ -497,6 +582,8 @@ async function action(type, id) {
       return questionForm();
     case "edit":
       return questionForm(q, true);
+    case "folder":
+      return exampleFolder();
     case "upload":
       return upload();
     case "read": {
@@ -626,18 +713,14 @@ document.addEventListener("submit", (e) => {
     op = f.dataset.op;
   run(
     async () => {
+      if (op === "folder") return importExamples();
       const data = Object.fromEntries(new FormData(f));
       if (op === "upload") {
         if (data.file.size) {
-          if (data.file.size > 12 * 1024 ** 2) throw Error("This file is over 12 MiB.");
           if (data.body) throw Error("Choose a file or paste text separately.");
           data.filename = data.file.name;
           data.name = data.name || data.file.name;
-          const bytes = new Uint8Array(await data.file.arrayBuffer());
-          let raw = "";
-          for (let i = 0; i < bytes.length; i += 16384)
-            raw += String.fromCharCode(...bytes.subarray(i, i + 16384));
-          data.file = btoa(raw);
+          data.file = await encodeFile(data.file);
         } else data.file = "";
       } else if (op === "add" || op === "edit") {
         data.cap = +data.cap;
