@@ -205,16 +205,28 @@ function matrix() {
    `<div class="panel stack"><h2>Add your first question</h2><p>Enter the buyer’s question, the scoring criteria and your existing draft. You can also import tender documents to find questions automatically.</p><div>${btn("docs", "Add documents", "file")}</div></div>`
  }</div>`;
 }
+function folderButtons() {
+  return `<div class="row">${btn("clientFolder", "Client folder", "folder")}${btn("supportFolder", "Supporting folder", "folder")}</div>`;
+}
+function documentRow(d) {
+  const scope = d.question ? " · Q" + (p.questions.findIndex(i => i.id === d.question) + 1) : " · Project";
+  return `<div class="listitem">${icon("file")}<div><b>${esc(d.title)}</b><small>${d.kind}${scope} · ${d.size.toLocaleString()} characters</small></div><span class="row">${d.kind === "Tender" && !d.question ? btn("discover", "Find questions", "lens", "ghost", d.id) : ""}${mini("read", "Read extracted text", "book", d.id)}${mini("removeDoc", "Delete file", "trash", d.id)}</span></div>`;
+}
 function documents() {
   $("#content").innerHTML +=
     `<div class="stack"><div class="row between"><h2>Project documents</h2><div class="row">${btn("folder", "Import examples folder", "folder")}${btn("upload", "Add document", "plus", "primary")}</div></div>
  <p>Tender documents describe the buyer’s requirements. Use evidence for approved case studies, policies and credentials. Choose Previous RFP response for writing examples. All files stay within this project.</p>
- ${p.documents.map((d) => `<div class="listitem">${icon("file")}<div><b>${esc(d.title)}</b><small>${d.kind} · ${d.size.toLocaleString()} characters</small></div><span class="row">${d.kind === "Tender" ? btn("discover", "Find questions", "lens", "ghost", d.id) : ""}${mini("read", "Read extracted text", "book", d.id)}${mini("removeDoc", "Delete file", "trash", d.id)}</span></div>`).join("") || '<div class="hint">Upload a file or paste the text to make it searchable during review.</div>'}</div>`;
+ <div class="row"><small>Import for all questions</small>${folderButtons()}</div>
+ ${p.documents.map(documentRow).join("") || '<div class="hint">Upload a file or paste the text to make it searchable during review.</div>'}</div>`;
 }
 function editor() {
+  const attached = p.documents.filter(d => d.question === q.id);
   $("#content").innerHTML += `<div class="work"><div class="panel stack">
  <div class="row"><select aria-label="Select question" id="chooser">${p.questions.map((i, n) => `<option value="${i.id}" ${q.id === i.id ? "selected" : ""}>Q${n + 1} · ${esc(i.title.slice(0, 80))}</option>`).join("")}</select>${mini("edit", "Edit question", "pen")}${mini("add", "Add question", "plus")}</div>
  <div class="stack tight"><h2 class="question prose">${esc(q.title)}</h2>${q.rubric ? `<p class="prose small">${esc(q.rubric)}</p>` : ""}</div>
+ <div class="stack tight"><small>Files for this question only · ${attached.length}</small>
+ ${folderButtons()}
+ ${attached.length ? `<details><summary>View question files</summary>${attached.map(documentRow).join("")}</details>` : ""}</div>
  <div class="row between rule"><label for="draft">Your response</label>${btn("history", "History", "clock", "ghost")}</div>
  <textarea id="draft" placeholder="Paste your draft or start writing here…" maxlength="24000" spellcheck="false" autocomplete="off">${esc(q.draft)}</textarea>
  <div class="row between rule"><span id="counter"></span><div class="row"><small id="status">Saved locally</small>${btn("save", "Save draft")}</div></div></div>
@@ -439,26 +451,40 @@ async function encodeFile(file) {
   return btoa(raw);
 }
 
-function exampleFolder() {
+function documentFolder(kind) {
+  const question = tab === "write" ? q.id : null;
+  const label = {
+    Tender: "client documents",
+    Evidence: "supporting documents",
+    Example: "previous RFP responses",
+  }[kind];
+  const guidance = {
+    Tender: "Use buyer requirements and official clarifications.",
+    Evidence: "Only select approved company evidence. Gemma can use these files to support claims.",
+    Example: "Choose redacted responses as writing examples.",
+  }[kind];
   if (!("webkitdirectory" in document.createElement("input")))
     throw Error("This browser cannot select folders. Use Add document for individual responses.");
   show(
-    "Import previous RFP responses",
+    `Import ${label}`,
     `<form class="stack" data-op="folder">
-      <p>Choose a folder of redacted responses. Selected files become writing examples for this project only. Importing clears its reviews and chats.</p>
+      <p>${guidance}</p>
+      <small>${question ? "Only this question will use these files. Importing clears its review and chat." : "All questions will use these files. Importing clears project reviews and chats."}</small>
       <label>Choose folder<input type="file" id="folder" webkitdirectory multiple required></label>
       <small>Includes subfolders. DOC, DOCX, searchable PDF, UTF-8 TXT, XLSX and Markdown up to 12 MiB each. Check file and subfolder names for sensitive details.</small>
       <div id="preview" class="folder-list" hidden></div>
       <small id="selection" role="status"></small>
-      <button class="primary" disabled>Import selected examples</button></form>`,
+      <button class="primary" disabled>Import selected ${kind === "Example" ? "examples" : "files"}</button></form>`,
   );
   const input = $("#folder"), preview = $("#preview"), submit = modal.querySelector("form button");
+  input.form.dataset.kind = kind;
+  if (question) input.form.dataset.question = question;
   input.onchange = () => {
-    const existing = new Set(p.documents.filter(d => d.kind === "Example").map(d => d.title));
+    const existing = new Set(p.documents.filter(d => d.kind === kind && (d.question ?? null) === question).map(d => d.title));
     let skipped = 0;
     preview.innerHTML = Array.from(input.files, (file, i) => {
       const parts = file.webkitRelativePath.split("/");
-      const title = exampleTitle(file);
+      const title = fileTitle(file);
       let reason = "";
       if (parts.some(part => part.startsWith(".")) || file.name.startsWith("~$"))
         reason = "Hidden or temporary";
@@ -484,32 +510,32 @@ function exampleFolder() {
   };
 }
 
-function exampleTitle(file) {
+function fileTitle(file) {
   return file.webkitRelativePath.split("/").slice(1).join("/") || file.name;
 }
 
-async function importExamples() {
+async function importFolder({ kind, question }) {
   const files = Array.from($("#preview").querySelectorAll(":checked"), box => $("#folder").files[box.value]);
   if (!files.length) return;
   const failures = [];
   let imported = 0;
   for (const [i, file] of files.entries()) {
-    $("#operation").textContent = `Indexing example ${i + 1} of ${files.length} locally…`;
+    $("#operation").textContent = `Indexing file ${i + 1} of ${files.length} locally…`;
     try {
-      await api("upload", {
-        kind: "Example", name: exampleTitle(file), filename: file.name,
+      await api(question ? "uploadQuestion" : "upload", {
+        kind, question: question ? Number(question) : undefined, name: fileTitle(file), filename: file.name,
         file: await encodeFile(file),
       });
       imported++;
     } catch (err) {
-      failures.push(`<p>${esc(exampleTitle(file))} · ${esc(err.message)}</p>`);
+      failures.push(`<p>${esc(fileTitle(file))} · ${esc(err.message)}</p>`);
     }
   }
-  show("Example import results", `<div class="stack">
+  show("Import results", `<div class="stack">
     <p>${imported} imported · ${failures.length} failed</p>
     ${failures.length ? `<div class="folder-list">${failures.join("")}</div>` : ""}
     ${btn("close", "Done", "", "primary")}</div>`);
-  if (imported) await openProject(p.id, q?.id, "docs");
+  if (imported) await openProject(p.id, q?.id, question ? "write" : "docs");
 }
 
 function upload() {
@@ -583,7 +609,11 @@ async function action(type, id) {
     case "edit":
       return questionForm(q, true);
     case "folder":
-      return exampleFolder();
+      return documentFolder("Example");
+    case "clientFolder":
+      return documentFolder("Tender");
+    case "supportFolder":
+      return documentFolder("Evidence");
     case "upload":
       return upload();
     case "read": {
@@ -611,7 +641,7 @@ async function action(type, id) {
         !confirm(
           "Permanently delete " +
             (type === "delete"
-              ? "this question and all its versions"
+              ? "this question, its versions and its question-specific files"
               : type === "removeDoc"
                 ? "this document and its indexed text"
                 : "this entire project and its contents") +
@@ -713,7 +743,7 @@ document.addEventListener("submit", (e) => {
     op = f.dataset.op;
   run(
     async () => {
-      if (op === "folder") return importExamples();
+      if (op === "folder") return importFolder(f.dataset);
       const data = Object.fromEntries(new FormData(f));
       if (op === "upload") {
         if (data.file.size) {

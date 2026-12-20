@@ -105,7 +105,7 @@ def context(db, call, p, q, examples, message=""):
     }
     prior = []
     for i, source in enumerate(
-        retrieve(db, call, p["id"], message + "\n" + query, examples), 1
+        retrieve(db, call, p["id"], q["id"], message + "\n" + query, examples), 1
     ):
         if source["kind"] == "Example":
             prior.append(source)

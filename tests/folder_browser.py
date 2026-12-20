@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from playwright.sync_api import sync_playwright, expect
 
 web = Path(__file__).resolve().parents[1] / "web"
-project = dict(id=7, name="Demo", questions=[], documents=[
+project = dict(id=7, name="Demo", questions=[dict(id=9, title="Plan?", rubric="", draft="", version=1, cap=0)], documents=[
     dict(id=1, kind="Example", title="existing.doc", size=12)
 ])
 uploads = []
@@ -26,7 +26,7 @@ def respond(route):
     uploads.append(data)
     if data["filename"] == "broken.pdf":
         return route.fulfill(json={"error": "Unreadable PDF"})
-    project["documents"].append(dict(id=2, kind=data["kind"], title=data["name"], size=5))
+    project["documents"].append(dict(id=len(project["documents"])+1, question=data.get("question"), kind=data["kind"], title=data["name"], size=5))
     route.fulfill(json={"value": True})
 
 
@@ -58,4 +58,20 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         assert base64.b64decode(item["file"]) == b"hello"
     page.get_by_text("Done").click()
     expect(page.get_by_text("Documents · 3")).to_be_visible()
+    with TemporaryDirectory() as docs:
+        (Path(docs) / "terms.txt").write_bytes(b"hello")
+        for scope in [None, 9]:
+            if scope:
+                page.get_by_role("button", name="Response", exact=True).click()
+            for button, kind in [("Client folder", "Tender"), ("Supporting folder", "Evidence")]:
+                page.get_by_text(button, exact=True).click()
+                page.locator("#folder").set_input_files(docs)
+                expect(page.locator("#selection")).to_have_text("1 selected · 0 skipped")
+                page.get_by_text("Import selected files").click()
+                expect(page.get_by_text("1 imported · 0 failed")).to_be_visible()
+                page.get_by_text("Done").click()
+                assert uploads[-1]["kind"] == kind and uploads[-1].get("question") == scope
+                assert uploads[-1]["op"] == ("uploadQuestion" if scope else "upload")
+        page.get_by_text("View question files").click()
+        expect(page.locator("#content .listitem")).to_have_count(2)
     browser.close()

@@ -111,7 +111,17 @@ Open **Response → Chat** next to Draft review. Ask Gemma about the current que
 
 Each message uses the current brief, question, rubric, draft, relevant passages and optional previous response examples. Expand the references to inspect the passages Gemma cited. Check whether they support its conclusions. Chat runs separately from the optional independent review and stays out of Word exports.
 
-The local database keeps up to 20 exchanges per question. Up to six recent exchanges are included in the next prompt when space permits. Turning off examples excludes earlier example-assisted exchanges from follow-up context. **Clear chat** deletes the saved conversation for this question. Editing a question clears its chat. Changing documents or the brief clears all chats for that project. Rebuilding the knowledge index clears saved chats across projects.
+The local database keeps up to 20 exchanges per question. Up to six recent exchanges are included in the next prompt when space permits. Turning off examples excludes earlier example-assisted exchanges from follow-up context. **Clear chat** deletes the saved conversation for this question. Editing a question clears its chat. Changing project-wide documents or the brief clears all chats for that project. Rebuilding the knowledge index clears saved chats across projects.
+
+## Import client and supporting folders
+
+After updating an existing checkout, rebuild the worker with `docker compose build worker` during preparation. The next offline startup adds question links to the database. Existing documents remain project-wide.
+
+In **Response**, select the question first. Choose **Client folder** for buyer requirements and clarifications or **Supporting folder** for approved company evidence. For a mixed folder, import each category separately and deselect unrelated files. Review the preview, including subfolders, then choose **Import selected files**. The same formats and 12 MiB per-file limit apply as for single uploads. Review any failed files and check extracted text under **View question files**.
+
+Only this question’s chat, review and optional independent review can retrieve these passages. Selection depends on relevance and passage limits. Adding or removing a question file clears that question’s chat and review. Deleting the question also removes its attachments. Files remain visible in **Documents** with their question number.
+
+For material shared across questions, use the same folder buttons in **Documents**. This clears project-wide reviews and chats. Use **Find questions** on project-wide client files to extract new questions.
 
 ## Use previous responses as examples
 
