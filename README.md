@@ -4,11 +4,17 @@ A single-user, offline writing and review workspace for UK technology tenders. P
 
 ## Get started on a Mac
 
-Use an Apple Silicon Mac, a recent [Ollama](https://github.com/ollama/ollama/releases) CLI with Gemma 4 and EmbeddingGemma 2 support, local Docker Desktop with Compose v2, Python 3.10+ and Make. The launcher uses only the Python standard library. Allow room for model files, context, Docker and macOS. Start with the synthetic example to assess memory use and speed.
+Use an Apple Silicon Mac, a recent [Ollama](https://github.com/ollama/ollama/releases) CLI with Gemma 4 and EmbeddingGemma 2 support, [Colima](https://github.com/abiosoft/colima) with Docker and Compose v2 support, Python 3.10+ and Make. The launcher uses only the Python standard library. Allow room for model files, context, Colima and macOS. Start with the synthetic example to assess memory use and speed.
 
 ### 1. Prepare while connected
 
-Use a trusted location outside iCloud, Dropbox and other synchronised folders. Keep private files outside this repository. Start Docker Desktop. If you already started these downloads, let them finish.
+Use a trusted location outside iCloud, Dropbox and other synchronised folders. Keep private files outside this repository. Install and start Colima. If you already started these downloads, let them finish.
+
+```sh
+brew install colima docker docker-compose
+colima start --runtime docker
+docker compose version
+```
 
 ```sh
 ollama pull gemma4:26b
@@ -16,7 +22,7 @@ ollama pull embeddinggemma-2:740m
 ollama list
 ```
 
-Quit the regular Ollama menu-bar app after the downloads. The launcher uses its own instance of the same Ollama CLI and local model store. Leave Docker Desktop running.
+Quit the regular Ollama menu-bar app after the downloads. The launcher uses its own instance of the same Ollama CLI and local model store. Leave Colima running.
 
 ```sh
 git clone https://github.com/ehsankhfr/rfp-assist.git
@@ -31,7 +37,7 @@ make knowledge
 
 ### 2. Disconnect before opening projects
 
-Turn off Wi-Fi, unplug Ethernet and tethering, disconnect VPNs, and disable nearby sharing. Use a private, extension-free browser window with sync, online writing aids and translation disabled. Keep Docker Desktop running. On the Mac run
+Turn off Wi-Fi, unplug Ethernet and tethering, disconnect VPNs, and disable nearby sharing. Use a private, extension-free browser window with sync, online writing aids and translation disabled. Keep Colima running. On the Mac run
 
 ```sh
 make check

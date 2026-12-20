@@ -324,7 +324,10 @@ def local_engine():
         or os.environ.get("DOCKER_CONTEXT")
         and os.environ.get("DOCKER_HOST")
     ):
-        raise Halt("Select a local Docker context with a Unix socket.")
+        raise Halt(
+            "Select a local Docker-compatible context with a Unix socket "
+            "(for Colima, run `colima start --runtime docker`)."
+        )
 
 
 def main():

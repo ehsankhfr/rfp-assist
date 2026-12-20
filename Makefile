@@ -1,5 +1,7 @@
-.PHONY: prepare pin start check stop test audit
-prepare:
+.PHONY: prepare pin start check stop test audit colima
+colima:
+	colima start --runtime docker
+prepare: colima
 	docker compose pull database
 	docker compose build worker
 	$(MAKE) pin
