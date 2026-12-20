@@ -60,7 +60,44 @@ Run `make audit` while the workspace is open. It checks container interfaces and
 6. Inspect **Sources**, challenge unverified quotes and compare proposed wording. Keep your answer or accept the replacement. Use **History** to restore an older answer. Changes to the draft invalidate its review. Changing project evidence or the brief invalidates all its reviews.
 7. **Export Word** downloads the current questions and answers without private evidence or AI comments. Save to a protected folder. Check limits in the actual submission template, review declarations, remove placeholders and get human approval. The app never submits a tender.
 
-Close the private window, then press Ctrl+C in Terminal. If interrupted during startup, run `make stop` and verify the private processes have stopped before reconnecting. The database volume persists across normal stops.
+### 4. Shut down safely before reconnecting
+
+Keep Wi-Fi, Ethernet, tethering and VPNs disconnected until shutdown is complete.
+
+1. Select **Save draft** (or ⌘S), let any AI review or indexing finish, and keep exports in a protected local-only folder.
+2. Close the entire private browser window.
+3. In the Terminal running `make start`, press **Ctrl+C** once and wait for the shell prompt to return. The launcher shuts down its private Ollama server, Python worker and PostgreSQL database.
+4. With Colima still running, open a Terminal in the repository directory and check the shutdown. If startup was interrupted or a container remains, run `make stop`.
+
+   ```sh
+   make stop
+   docker ps --filter label=com.docker.compose.project=rfp-assist
+   pgrep -fl 'scripts/start\.py'
+   lsof -nP -iTCP:11537 -sTCP:LISTEN
+   ```
+
+   `docker ps` should succeed and list no running RFP Assist containers. There should be no RFP Assist launcher in the process list and no listener on TCP port 11537 (the private Ollama port). No output from `pgrep` or `lsof` is expected if nothing matches. If the launcher is still running, stop it from its original Terminal before retrying. If Docker is unavailable, a private process remains or a check is inconclusive, stay offline and investigate rather than assuming shutdown succeeded. `make stop` stops containers; it does not itself stop native Mac processes.
+
+5. Optionally release Docker's resources if no other work uses Colima:
+
+   ```sh
+   colima stop
+   ```
+
+6. Reconnect only after verifying shutdown and checking that sensitive exports, source files and clipboard contents remain protected from cloud sync, sharing and backups. Follow your organisation's data-handling requirements; shutdown is not a guarantee of confidentiality or data erasure. See [Security boundaries](SECURITY.md).
+
+**Your saved work is retained.** Normal shutdown preserves the `rfp-assist_records` database volume and downloaded Ollama models. Do not run `docker compose down -v`, remove the records volume or delete the Colima instance unless you intentionally want to delete stored data.
+
+### 5. Restart for the next offline session
+
+Disconnect the Mac again, ensure the regular Ollama menu-bar app is closed, and run these commands from the repository directory (start Colima only if it is stopped):
+
+```sh
+colima start --runtime docker
+make start
+```
+
+Open the new complete session link printed in Terminal. Your saved projects should be available; the old session link will not work.
 
 ## Design
 
