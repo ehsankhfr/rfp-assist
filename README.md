@@ -115,7 +115,9 @@ The local database keeps up to 20 exchanges per question. Up to six recent excha
 
 ## Use previous responses as examples
 
-Choose **Documents → Add document → Previous RFP response**. Upload a DOC, DOCX, searchable PDF, UTF-8 TXT, XLSX or Markdown file, or paste the text. Add one document per example. Only import material you have permission to reuse and remove customer identifiers, sensitive terms and pricing first.
+For a folder, choose **Documents → Import examples folder**. Select a local folder, check the preview and deselect any files you do not want. Choose **Import selected examples**. Subfolders are included. Each selected file is indexed separately as a previous response in the current project. Subfolder names appear in source titles, so redact sensitive names too. Existing example titles start unchecked. Check the results for failures. Successful imports remain saved and clear project reviews and chats. This is a one-time import with no folder monitoring.
+
+For one response, choose **Documents → Add document → Previous RFP response**. Upload a DOC, DOCX, searchable PDF, UTF-8 TXT, XLSX or Markdown file, or paste the text. Only import material you have permission to reuse and remove customer identifiers, sensitive terms and pricing first.
 
 **Use previous RFP responses** appears in Draft review when the project has examples. It defaults on. Uncheck it to run without examples. For both new drafts and reviews, the coach can see up to three relevant passages from distinct example files, subject to available context. Inspect the passages actually supplied under **Sources**. The independent reviewer gets the original answer and normal sources only.
 
