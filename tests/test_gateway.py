@@ -54,6 +54,27 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(payload["model"], "gemma4:26b")
         self.assertNotIn("tools", payload)
 
+    @patch.object(start.http.client, "HTTPConnection")
+    def test_ollama_error_details_only_for_diagnostics(self, connection):
+        response = connection.return_value.getresponse.return_value
+        response.status = 501
+        response.read.return_value = b'{"error":"model does not support this request"}'
+
+        with self.assertRaises(start.Halt) as caught:
+            start.ollama("/api/chat", {})
+        self.assertNotIn("model does not support", str(caught.exception))
+        response.read.assert_not_called()
+
+        with self.assertRaises(start.Halt) as caught:
+            start.ollama("/api/chat", {}, diagnostics=True)
+        self.assertIn("HTTP 501", str(caught.exception))
+        self.assertIn("model does not support this request", str(caught.exception))
+
+        response.read.return_value = b"not JSON"
+        with self.assertRaises(start.Halt) as caught:
+            start.ollama("/api/chat", {}, diagnostics=True)
+        self.assertIn("HTTP 501", str(caught.exception))
+
     def test_requests_require_secret_and_exact_origin(self):
         session = Mock()
         session.run.return_value = {"value": True}

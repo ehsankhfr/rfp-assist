@@ -94,7 +94,7 @@ def check_offline():
     )
 
 
-def ollama(path, payload=None):
+def ollama(path, payload=None, *, diagnostics=False):
     conn = http.client.HTTPConnection(LOOP, API, timeout=900 if payload else 3)
     try:
         conn.request(
@@ -105,9 +105,18 @@ def ollama(path, payload=None):
         )
         resp = conn.getresponse()
         if resp.status != 200:
-            raise Halt(
-                f"Local Ollama rejected {path} (HTTP {resp.status}). Check model availability, memory and Ollama version."
+            message = (
+                f"Local Ollama rejected {path} (HTTP {resp.status}). "
+                "Check model availability, memory and Ollama version."
             )
+            if diagnostics:
+                try:
+                    error = json.loads(resp.read(8192)).get("error")
+                except (json.JSONDecodeError, UnicodeDecodeError, AttributeError):
+                    error = None
+                if isinstance(error, str) and error:
+                    message += " Ollama: " + " ".join(error.split())[:1000]
+            raise Halt(message)
         return json.loads(resp.read())
     finally:
         conn.close()
@@ -131,7 +140,7 @@ def digests():
     return local
 
 
-def inference(method, data):
+def inference(method, data, *, diagnostics=False):
     if method == "embed":
         if (
             not isinstance(data, list)
@@ -142,6 +151,7 @@ def inference(method, data):
         return ollama(
             "/api/embed",
             {"model": MODELS[1], "input": data, "truncate": False, "keep_alive": "3m"},
+            diagnostics=diagnostics,
         )["embeddings"]
     if method == "chat":
         result = ollama(
@@ -158,6 +168,7 @@ def inference(method, data):
                 "options": {"num_ctx": 24576, "temperature": 0.15, "num_predict": 4096},
                 "keep_alive": "5m",
             },
+            diagnostics=diagnostics,
         )
         if (
             result.get("done_reason") == "length"
@@ -398,7 +409,9 @@ def main():
         thread.start()
         signal.signal(signal.SIGTERM, signal.default_int_handler)
         if args.check:
-            vector = inference("embed", ["task: search result | query: sample"])[0]
+            vector = inference(
+                "embed", ["task: search result | query: sample"], diagnostics=True
+            )[0]
             schema = {
                 "type": "object",
                 "properties": {"ok": {"type": "boolean"}},
@@ -407,6 +420,7 @@ def main():
             result = inference(
                 "chat",
                 dict(system="Return JSON.", input="Set ok to true.", schema=schema),
+                diagnostics=True,
             )
             if not vector or json.loads(result).get("ok") is not True:
                 raise Halt("Model self-test failed.")
